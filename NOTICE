@@ -1,0 +1,10 @@
+AEGIS – Souveräner KI-Arbeitsplatz
+Copyright 2026 DSG Suisse
+
+This product is licensed under the Apache License, Version 2.0 (see the
+LICENSE file). It includes and/or distributes third-party components that
+are covered by their own licenses; their notices are collected in
+THIRD_PARTY_NOTICES.md. Bundled runtimes and models (e.g. the opencode and
+ollama binaries and any shipped model weights) remain under the licenses of
+their respective projects and are not relicensed by this NOTICE or the
+Apache License applied to AEGIS's own source code.

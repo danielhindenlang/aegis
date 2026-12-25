@@ -1,0 +1,5 @@
+[toolchain]
+# Exact compiler from the successful Windows CI run at 5d674adf.
+channel = "1.98.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

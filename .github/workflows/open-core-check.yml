@@ -1,0 +1,49 @@
+name: Open-Core Check
+
+# Sichert die Open-Core-Kompiliergrenze ab: der oeffentliche Kern muss ohne die Paid-Module bauen,
+# und der volle Build (pro+defense) muss weiterhin durch die Tests gehen. Rein pruefend — kein
+# Bundling, keine Signatur, kein Release. Siehe docs/OPEN-CORE-BUILD.md.
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-core-check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editions:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Require reviewed Rust dependency baseline
+        shell: pwsh
+        run: |
+          if (-not (Test-Path src-tauri/Cargo.lock -PathType Leaf)) {
+            throw "Missing committed Cargo.lock."
+          }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.2
+          cache: npm
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: 1.98.1
+      - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: src-tauri
+      - name: Install dependencies
+        run: npm ci
+      - name: Kern-Edition baut ohne Paid-Module (--no-default-features)
+        run: cargo build --locked --no-default-features --lib --manifest-path src-tauri/Cargo.toml
+      - name: Voller Build + Tests (pro+defense)
+        run: cargo test --locked --features defense --manifest-path src-tauri/Cargo.toml
+      - name: Frontend-Typpruefung
+        run: npx tsc --noEmit

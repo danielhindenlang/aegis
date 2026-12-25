@@ -1,0 +1,99 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Keep one Windows build per branch or pull request. A newer commit cancels
+  # the obsolete run instead of consuming another Windows runner.
+  group: windows-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Require reviewed Rust dependency baseline
+        shell: pwsh
+        run: |
+          if (-not (Test-Path src-tauri/Cargo.lock -PathType Leaf)) {
+            throw "Missing committed Cargo.lock. Review the Prepare Rust lockfile candidate artifact and commit it before building an installer."
+          }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.2
+          cache: npm
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: 1.98.1
+      - uses: swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: src-tauri
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Windows icon
+        run: python scripts/generate_windows_icon.py
+      - name: Fetch verified OpenCode sidecar
+        shell: pwsh
+        run: ./scripts/fetch-opencode.ps1
+      - name: Verify OpenCode sidecar version
+        shell: pwsh
+        run: |
+          $sidecar = "src-tauri/binaries/opencode-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) {
+            throw "OpenCode sidecar was not created at the expected Tauri path: $sidecar"
+          }
+
+          $reportedVersion = (& $sidecar --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            throw "OpenCode sidecar version check exited with code $LASTEXITCODE."
+          }
+          if ($reportedVersion -ne "1.18.31") {
+            throw "Unexpected OpenCode sidecar version. Expected 1.18.31, got '$reportedVersion'."
+          }
+          Write-Host "Verified OpenCode sidecar version $reportedVersion."
+      - name: Run Rust tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows NSIS package
+        # Tauri executes build.beforeBuildCommand (npm run build), so running a
+        # separate frontend production build here would compile it twice.
+        run: npm run tauri build -- --bundles nsis -- --locked
+      - name: Generate SHA256 checksums
+        shell: pwsh
+        run: |
+          $artifacts = @(
+            "src-tauri/target/release/daniels-ai-workshop.exe"
+          ) + @(Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | ForEach-Object FullName)
+
+          if ($artifacts.Count -lt 2) {
+            throw "Expected the application executable and at least one NSIS installer."
+          }
+
+          $checksumFile = "src-tauri/target/release/SHA256SUMS.txt"
+          $artifacts | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash.ToLowerInvariant()
+            "$hash  $([System.IO.Path]::GetFileName($_))"
+          } | Set-Content -Encoding ascii $checksumFile
+      - name: Upload unsigned Developer Edition build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: daniels-ai-workshop-developer-windows-unsigned
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/daniels-ai-workshop.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/SHA256SUMS.txt
+          retention-days: 14
+
+  # Production signing must remain a separate release-only job/path. When a
+  # managed code-signing service is selected, sign the EXE and NSIS installer
+  # there, verify both signatures, and only then publish production artifacts.
+  # Never store certificate files, private keys, passwords, or tokens in Git.

@@ -1,0 +1,58 @@
+[package]
+name = "daniels-ai-workshop"
+version = "0.2.0"
+description = "Daniels AI Workshop Developer Edition"
+authors = ["Daniel Franke <daniel.franke@dsgsuisse.ch>"]
+edition = "2021"
+
+[lib]
+name = "daniels_ai_workshop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Open-Core-Kern (oeffentliches aegis). Dieses Repo enthaelt NUR den Kern; die Paid-Module
+# (governance/siem = "pro", vsnfd = "defense") liegen hier nicht. Default = Kern.
+# Die Feature-Schluessel bleiben deklariert (vermeidet "unexpected cfg"-Warnungen); ein Build mit
+# --features pro/defense ist hier bewusst nicht moeglich (die Paid-Dateien fehlen).
+default = []
+pro = []
+defense = ["pro"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-store = "2"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json"] }
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+rfd = "0.15"
+regex = "1"
+sha2 = { version = "0.10", features = ["oid"] }
+getrandom = "0.2"
+# SSO / OpenID Connect – reine Rust-Crates (keine native Krypto-Buildkette wie ring/nasm,
+# damit die App auf allen Geräten baut): RS256-Prüfung des ID-Tokens, base64url, System-Browser.
+rsa = "0.9"
+base64 = "0.22"
+open = "5"
+aes-gcm = "0.10"
+argon2 = "0.5"
+# Proof-Ledger: Ed25519-Signatur für Governance-Reports. Reines Rust (ed25519-dalek +
+# curve25519-dalek), keine native Krypto-Buildkette (kein ring/nasm) – wie bei rsa bewusst.
+ed25519-dalek = "2"
+# Content-Plugins (aegis.plugins/1): XChaCha20-Poly1305-IETF für den Inhalt + libsodium-kompatible
+# Sealed-Box (X25519) fürs CEK-Wrapping. Reines Rust (kein ring/nasm/natives libsodium), wie oben.
+chacha20poly1305 = "0.10"
+crypto_box = { version = "0.9", features = ["seal"] }
+# CEK/Schlüsselmaterial nach Gebrauch löschen (reines Rust, von den Crypto-Crates ohnehin gezogen).
+zeroize = "1"
+# Eingebettete SQLite-DB (aegis.db) für Benutzer/RBAC. Nutzt dieselbe libsqlite3-sys
+# 0.30, die tauri-plugin-sql (sqlx) ohnehin zieht – eine gebündelte SQLite-Kopie.
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+rand = "0.8"

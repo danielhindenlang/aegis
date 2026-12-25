@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AEGIS",
+  "version": "0.2.0",
+  "identifier": "ch.dsgsuisse.daniels-ai-workshop",
+  "build": {"beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
+  "app": {"windows":[{"title":"AEGIS – Souveräner KI-Arbeitsplatz","width":1440,"height":900,"minWidth":1100,"minHeight":700,"center":true}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'"}},
+  "bundle": {"active":true,"targets":["nsis"],"externalBin":["binaries/opencode"],"resources":{"../THIRD_PARTY_NOTICES.md":"THIRD_PARTY_NOTICES.md","resources/ollama":"ollama","resources/ollama-models":"ollama-models"},"publisher":"DSG Suisse","copyright":"Copyright © 2026 Daniel Franke, DSG Suisse","shortDescription":"Local-first KI- und Entwicklungsarbeitsumgebung","windows":{"nsis":{"installMode":"currentUser"}}}
+}
